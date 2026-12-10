@@ -1,34 +1,70 @@
-import { useEffect, useRef, useState } from "react";
-import { profile } from "../data.js";
+import { useRef, useState } from "react";
+import { profile, socials } from "../data.js";
 import ProximityName from "./ProximityName.jsx";
-import AICursor from "./AICursor.jsx";
+
+const portrait = `${import.meta.env.BASE_URL}profile.png`;
+const alternatePortrait = `${import.meta.env.BASE_URL}profile2.png`;
 
 export default function Hero() {
-  const ref = useRef(null);
-  const [alt, setAlt] = useState(false);
-useEffect(() => { new Image().src = "/profile2.png"; }, []); // preload so the swap is instant
+  const [page, setPage] = useState(0);
+  const touchStart = useRef(null);
+  const swiped = useRef(false);
+
+  function showPage(next) {
+    if (next === page) return;
+    window.dispatchEvent(new CustomEvent("portfolio:visual-transition", { detail: 520 }));
+    setPage(next);
+  }
+
+  function startSwipe(event) {
+    swiped.current = false;
+    touchStart.current = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : null;
+  }
+
+  function finishSwipe(event) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < 32 || Math.abs(dx) <= Math.abs(dy)) return;
+
+    swiped.current = true;
+    showPage(dx < 0 ? 1 : 0);
+  }
+
   return (
-    <section id="home" className="hero" ref={ref}>
-      <AICursor targetRef={ref} />
+    <section id="home" className="hero">
       <div className="hero-text">
         <ProximityName lines={["Joedre Marl", "Villanueva"]} />
-        <p className="role">
-          <span className="sel">
-            {profile.role}
-            {["tl", "tr", "bl", "br"].map((c) => <i key={c} className={`h ${c}`} />)}
-          </span>
-        </p>
+        <p className="role">{profile.role}</p>
         <p className="tagline">{profile.tagline}</p>
         <div className="actions">
-          <a className="btn" href={profile.resume} download="Joedre_Marl_Villanueva_Resume.pdf">Download resume</a>
-          <a className="btn alt" href="#projects">Try the app previews</a>
+          <a className="btn" href="#projects">Try the app previews</a>
+          <a className="btn alt" href={profile.resume} download="Joedre_Marl_Villanueva_Resume.pdf">Download resume</a>
         </div>
+        <a className="hero-social" href={socials.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
       </div>
       <figure className="photo">
-  <button className="photo-btn" onClick={() => setAlt(!alt)} aria-label="Change photo">
-    <img src={alt ? "/profile2.png" : "/profile.png"} alt={profile.fullName} />
-  </button>
-</figure>
+        <button className="photo-btn" data-page={page} type="button"
+          aria-label={`Change photo of ${profile.fullName}, portrait ${page + 1} of 2`}
+          onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { touchStart.current = null; }}
+          onClick={() => {
+            if (!swiped.current) showPage(1 - page);
+            swiped.current = false;
+          }}>
+          <span className="photo-display" aria-hidden="true">
+            <span className="photo-pages">
+              <img src={portrait} alt="" width="615" height="922" draggable="false" />
+              <img src={alternatePortrait} alt="" width="615" height="922" draggable="false" decoding="async" />
+            </span>
+            <span className="photo-indicator"><i /><i /></span>
+            <span className="photo-switch">↻</span>
+          </span>
+        </button>
+      </figure>
     </section>
   );
 }
+

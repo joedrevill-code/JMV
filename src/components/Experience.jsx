@@ -3,10 +3,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { experience } from "../data.js";
 
 export default function Experience() {
-  const [open, setOpen] = useState(0);
+  const [open, setOpen] = useState(-1);
   return (
-    <div className="sub">
-      <h3 className="sub-title">Experience</h3>
+    <section id="experience" className="section experience" aria-labelledby="experience-title">
+      <h2 id="experience-title">Experience</h2>
       <div className="acc">
         {experience.map((e, i) => (
           <div key={e.role} className="acc-item">
@@ -26,6 +26,6 @@ export default function Experience() {
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

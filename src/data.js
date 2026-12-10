@@ -8,9 +8,10 @@ export const profile = {
   email: "joedrevill@gmail.com",
   location: "Catbalogan City, Samar, Philippines",
   resume: "/resume.pdf", // file lives in /public
+    // ...your existing fields
 };
 
-export const nav = ["Home", "Projects", "Skills", "About", "Contact"];
+export const nav = ["Home", "About", "Skills", "Experience", "Projects", "Contact"];
 
 export const stack = ["Flutter", "Dart", "Next.js", "Firebase", "Tailwind CSS", "Node.js", "JavaScript", "PHP", "MySQL", "Cloudinary", "Python", "Figma"];
 
@@ -56,7 +57,8 @@ export const projects = [
 export const certs = [
   { title: "PHP Web Application Framework: CodeIgniter 4 (Intermediate)", by: "DICT Regional Office 8", date: "June 2026", img: "/certificate.png" },
   { title: "Figma Design Workshop", by: "Participant", date: "October 2025", img: "/figma.png" },
-  { title: "Introduction to HTML & Introduction to CSS", by: "Completed course", date: "" },
+  { title: "Introduction to HTML", by: "Sololearn", date: "January 12, 2024", img: "/sololearn-html.png" },
+  { title: "Introduction to CSS", by: "Sololearn", date: "January 18, 2024", img: "/sololearn-css.png" },
 ];
 
 export const experience = [
@@ -90,3 +92,7 @@ export const services = [
   { icon: "ai", title: "AI-assisted development", desc: "Using AI for coding, code generation, debugging and problem solving to build faster.", tools: ["AI-powered coding", "Code generation", "Debugging", "Problem solving"] },
   { icon: "docs", title: "Documentation and analysis", desc: "Writing technical reports, system specifications and research papers, and helping with system analysis and testing.", tools: [] },
 ];
+export const socials = {
+  github: "",   // e.g. "https://github.com/your-username"
+  linkedin: "https://www.linkedin.com/in/joedre-marl-villanueva-a01aa844a/",
+};

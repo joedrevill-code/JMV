@@ -1,31 +1,78 @@
 import { useEffect, useRef } from "react";
 
-// Letters get heavier the closer the pointer is: the name reacts to you.
+const RADIUS = 280;
+const BASE_WEIGHT = 700;
+const PEAK_WEIGHT = 800;
+const WEIGHT_STEP = 20;
+
+// Letters get heavier the closer the pointer is.
 export default function ProximityName({ lines }) {
   const root = useRef(null);
+  const text = lines.join(" ");
+
   useEffect(() => {
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    const el = root.current, hero = el.closest("section");
-    const letters = () => el.querySelectorAll(".ch");
-    let raf;
-    const move = (e) => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => letters().forEach((s) => {
-        const r = s.getBoundingClientRect();
-        const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
-        s.style.fontVariationSettings = `"wght" ${Math.round(320 + 480 * Math.max(0, 1 - d / 280))}`;
-      }));
+    const enabled = window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const heading = root.current;
+    const hero = heading.closest("section");
+    const letters = Array.from(heading.querySelectorAll(".ch"), (node) => ({
+      node,
+      weight: BASE_WEIGHT,
+    }));
+    let frame = 0;
+    let x;
+    let y;
+
+    const update = () => {
+      frame = 0;
+      // Measure every letter before changing any font settings.
+      const weights = letters.map(({ node }) => {
+        const rect = node.getBoundingClientRect();
+        const distance = Math.hypot(x - rect.left - rect.width / 2, y - rect.top - rect.height / 2);
+        const weight = BASE_WEIGHT + (PEAK_WEIGHT - BASE_WEIGHT) * Math.max(0, 1 - distance / RADIUS);
+        return Math.round(weight / WEIGHT_STEP) * WEIGHT_STEP;
+      });
+
+      letters.forEach((letter, index) => {
+        const weight = weights[index];
+        if (letter.weight === weight) return;
+        letter.node.style.fontVariationSettings = weight === BASE_WEIGHT ? "" : `"wght" ${weight}`;
+        letter.weight = weight;
+      });
     };
-    const leave = () => letters().forEach((s) => (s.style.fontVariationSettings = ""));
-    hero.addEventListener("pointermove", move);
-    hero.addEventListener("pointerleave", leave);
-    return () => { hero.removeEventListener("pointermove", move); hero.removeEventListener("pointerleave", leave); cancelAnimationFrame(raf); };
-  }, []);
+
+    const move = (event) => {
+      if (!enabled.matches || event.pointerType === "touch") return;
+      x = event.clientX;
+      y = event.clientY;
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    const reset = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      for (const letter of letters) {
+        if (letter.weight === BASE_WEIGHT) continue;
+        letter.node.style.fontVariationSettings = "";
+        letter.weight = BASE_WEIGHT;
+      }
+    };
+
+    hero.addEventListener("pointermove", move, { passive: true });
+    hero.addEventListener("pointerleave", reset);
+    enabled.addEventListener("change", reset);
+    return () => {
+      hero.removeEventListener("pointermove", move);
+      hero.removeEventListener("pointerleave", reset);
+      enabled.removeEventListener("change", reset);
+      reset();
+    };
+  }, [text]);
+
   return (
-    <h1 ref={root} aria-label={lines.join(" ")} className="name">
-      {lines.map((l) => (
-        <span key={l} className="line" aria-hidden="true">
-          {[...l].map((c, i) => <span key={i} className="ch">{c === " " ? "\u00A0" : c}</span>)}
+    <h1 ref={root} aria-label={text} className="name">
+      {lines.map((line) => (
+        <span key={line} className="line" aria-hidden="true">
+          {[...line].map((char, index) => <span key={index} className="ch">{char === " " ? "\u00A0" : char}</span>)}
         </span>
       ))}
     </h1>

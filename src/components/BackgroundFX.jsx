@@ -1,87 +1,274 @@
 import { useEffect, useRef } from "react";
 
-const GAP = 28;   // distance between dots
+const GAP = 41;
+const MAX_CANVAS_PIXELS = 1600000;
+const MAX_STARS = 650;
+const FRAME_INTERVAL = 1000 / 30;
+const SHOOTING_STAR_CHANCE = .5;
+const RIPPLE_DURATION = 1000;
+const RING_INTERVAL = 115;
+const RING_COUNT = 3;
 const R = 180;    // how far the pointer's effect reaches
-const PUSH = 22;  // how far dots move away from the pointer
-const RESPECT_REDUCED_MOTION = false; // set to true to freeze the dots for people who turned animations off
+const PUSH = 34;  // how far dots move away from the pointer
+
 
 export default function BackgroundFX() {
   const ref = useRef(null);
 
   useEffect(() => {
     const cv = ref.current, ctx = cv.getContext("2d");
-    const reduce = RESPECT_REDUCED_MOTION && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let w, h, dot, raf = 0, want = 0, lvl = 0, ripples = [];
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let w, h, dot, ringColor, raf = 0, want = 0, lvl = 0, ripples = [], stars = [], lastDraw = 0, pauseDrawingUntil = 0;
     const target = { x: -999, y: -999 }, cur = { x: -999, y: -999 };
 
     const readColor = () => {
-      dot = getComputedStyle(document.documentElement).getPropertyValue("--dots").trim() || "#999";
+      const palette = getComputedStyle(document.documentElement);
+      dot = palette.getPropertyValue("--dots").trim() || "#999";
+      ringColor = palette.getPropertyValue("--blue").trim() || dot;
     };
     const size = () => {
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+
       w = innerWidth; h = innerHeight;
+      const dpr = Math.min(devicePixelRatio || 1, 1.35, Math.sqrt(MAX_CANVAS_PIXELS / (w * h)));
+      const gap = Math.max(GAP, Math.sqrt(w * h / MAX_STARS));
       cv.width = w * dpr; cv.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stars = [];
+      for (let row = 0; row < h + gap; row += gap) {
+        for (let column = 0; column < w + gap; column += gap) {
+          const phase = Math.random() * Math.PI * 2;
+          stars.push({
+            x: column + Math.random() * gap,
+            y: row + Math.random() * gap,
+            size: .5 + Math.random() * .95,
+            sine: Math.sin(phase),
+            cosine: Math.cos(phase),
+          });
+        }
+      }
     };
 
     const draw = (now) => {
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = dot;
-      for (let y = 0; y <= h + GAP; y += GAP) {
-        for (let x = 0; x <= w + GAP; x += GAP) {
-          const dx = x - cur.x, dy = y - cur.y, d = Math.hypot(dx, dy) || 1;
-          const t = Math.max(0, 1 - d / R), e = t * t * (3 - 2 * t) * lvl;
-          let ox = (dx / d) * e * PUSH, oy = (dy / d) * e * PUSH;
-          for (const r of ripples) {
-            const rd = Math.hypot(x - r.x, y - r.y) || 1, a = (now - r.t) / 1100;
-            const k = Math.exp(-(((rd - a * 520) / 45) ** 2)) * (1 - a) * 18;
-            ox += ((x - r.x) / rd) * k; oy += ((y - r.y) / rd) * k;
-          }
+      ctx.beginPath();
+      const drift = reduce ? 10 : 22;
+      const xSine = Math.sin(now / 1000) * drift;
+      const xCosine = Math.cos(now / 1000) * drift;
+      const ySine = Math.sin(now / 1450) * drift * .75;
+      const yCosine = Math.cos(now / 1450) * drift * .75;
+      const wavefronts = [];
+      for (const ripple of ripples) {
+        const age = (now - ripple.t) / RIPPLE_DURATION;
+        if (age >= 1) continue;
+        const radius = 8 + age * 250;
+        wavefronts.push({
+          x: ripple.x,
+          y: ripple.y,
+          radius,
+          inner: Math.max(0, radius - 90) ** 2,
+          outer: (radius + 90) ** 2,
+          strength: (1 - age) * 18,
+        });
+      }
+      for (const star of stars) {
+        const x = star.x + xSine * star.cosine + xCosine * star.sine;
+        const y = star.y + yCosine * star.cosine - ySine * star.sine;
+        const size = star.size;
+        const dx = x - cur.x;
+        const dy = y - cur.y;
+        const distanceSquared = dx * dx + dy * dy;
+        let ox = 0;
+        let oy = 0;
+        let radius = size;
+
+        if (lvl > 0 && distanceSquared < R * R) {
+          const distance = Math.sqrt(distanceSquared) || 1;
+          const t = 1 - distance / R;
+          const influence = t * t * (3 - 2 * t) * lvl;
+          const offset = influence * PUSH / distance;
+          ox = dx * offset;
+          oy = dy * offset;
+          radius += influence * 1.4;
+        }
+
+        for (const wave of wavefronts) {
+          const rx = x - wave.x;
+          const ry = y - wave.y;
+          const distanceSquared = rx * rx + ry * ry;
+          if (distanceSquared < wave.inner || distanceSquared > wave.outer) continue;
+          const distance = Math.sqrt(distanceSquared) || 1;
+          const offset = Math.exp(-(((distance - wave.radius) / 40) ** 2)) * wave.strength / distance;
+          ox += rx * offset;
+          oy += ry * offset;
+        }
+        ctx.moveTo(x + ox + radius, y + oy);
+        ctx.arc(x + ox, y + oy, radius, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = ringColor;
+      for (const ripple of ripples) {
+        for (let ring = 0; ring < RING_COUNT; ring++) {
+          const progress = (now - ripple.t - ring * RING_INTERVAL) / RIPPLE_DURATION;
+          if (progress < 0 || progress >= 1) continue;
+
+          ctx.globalAlpha = .9 * (1 - progress) * (1 - ring * .16);
+          ctx.lineWidth = 3 - progress * 1.5;
           ctx.beginPath();
-          ctx.arc(x + ox, y + oy, 1.3 + e * 1.4, 0, 6.2832);
-          ctx.fill();
+          ctx.arc(ripple.x, ripple.y, 8 + progress * 250, 0, Math.PI * 2);
+          ctx.stroke();
         }
       }
+      ctx.restore();
     };
 
     const tick = (now) => {
-      cur.x += (target.x - cur.x) * 0.18; cur.y += (target.y - cur.y) * 0.18;
-      lvl += (want - lvl) * 0.12;
-      ripples = ripples.filter((r) => now - r.t < 1100);
+      raf = requestAnimationFrame(tick);
+      const elapsed = now - lastDraw;
+      if (now < pauseDrawingUntil) return;
+      if (elapsed < FRAME_INTERVAL) return;
+      lastDraw = now - elapsed % FRAME_INTERVAL;
+
+      cur.x += (target.x - cur.x) * .32;
+      cur.y += (target.y - cur.y) * .32;
+      lvl += (want - lvl) * .23;
+      ripples = ripples.filter((r) => now - r.t < RIPPLE_DURATION + (RING_COUNT - 1) * RING_INTERVAL);
       draw(now);
-      const busy = Math.hypot(target.x - cur.x, target.y - cur.y) > 0.5 || Math.abs(want - lvl) > 0.01 || ripples.length;
-      raf = busy ? requestAnimationFrame(tick) : 0;
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
-    readColor(); size(); draw(performance.now());
+    readColor(); size(); draw(performance.now()); kick();
+    const prioritizeSlide = (event) => {
+      pauseDrawingUntil = performance.now() + event.detail;
+    };
+    window.addEventListener("portfolio:visual-transition", prioritizeSlide);
     const onResize = () => { size(); draw(performance.now()); };
     window.addEventListener("resize", onResize);
     const mo = new MutationObserver(() => { readColor(); reduce ? draw(performance.now()) : kick(); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
+    const moveWithoutInertia = (event) => {
+      if (event.pointerType === "touch") return;
+      cur.x = target.x = event.clientX;
+      cur.y = target.y = event.clientY;
+      want = lvl = 1;
+    };
+    const clearPointer = () => {
+      want = lvl = 0;
+    };
+    const rippleAtPointer = (event) => {
+      if (event.button !== 0 || event.target.closest?.("a, button, input, textarea, select, dialog, .pin, .bar, .ft")) return;
+      ripples.push({ x: event.clientX, y: event.clientY, t: performance.now() });
+      if (ripples.length > 8) ripples.shift();
+    };
+    window.addEventListener("pointerdown", rippleAtPointer, { passive: true });
     let off = () => {};
+    if (reduce) {
+      window.addEventListener("pointermove", moveWithoutInertia, { passive: true });
+      document.documentElement.addEventListener("mouseleave", clearPointer);
+      off = () => {
+        window.removeEventListener("pointermove", moveWithoutInertia);
+        document.documentElement.removeEventListener("mouseleave", clearPointer);
+      };
+    }
     if (!reduce) {
       const move = (e) => {
         if (cur.x < -500) { cur.x = e.clientX; cur.y = e.clientY; }
         target.x = e.clientX; target.y = e.clientY; want = 1; kick();
       };
-      const down = (e) => { ripples.push({ x: e.clientX, y: e.clientY, t: performance.now() }); move(e); };
       const up = (e) => { if (e.pointerType !== "mouse") { want = 0; kick(); } };
       const leave = () => { want = 0; kick(); };
       window.addEventListener("pointermove", move);
-      window.addEventListener("pointerdown", down);
       window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
       document.documentElement.addEventListener("mouseleave", leave);
       off = () => {
         window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerdown", down);
         window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
         document.documentElement.removeEventListener("mouseleave", leave);
       };
     }
-    return () => { off(); mo.disconnect(); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
+    return () => { off(); window.removeEventListener("portfolio:visual-transition", prioritizeSlide); window.removeEventListener("pointerdown", rippleAtPointer); mo.disconnect(); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
   }, []);
 
-  return <canvas ref={ref} className="bg-fx" aria-hidden="true" />;
+  return (
+    <div className="site-background" aria-hidden="true">
+      <div className="background-glow" />
+      <canvas ref={ref} className="bg-fx" />
+      <ShootingStars />
+    </div>
+  );
 }
+
+function ShootingStars() {
+  const trail = useRef(null);
+
+  useEffect(() => {
+    const node = trail.current;
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    let animation;
+    let timer;
+    let visible = false;
+    let firstPass = true;
+
+    function stop() {
+      clearTimeout(timer);
+      animation?.cancel();
+    }
+
+    function shoot() {
+      const { clientWidth: width, clientHeight: height } = node.parentElement;
+      const angle = Math.random() * Math.PI * 2;
+      const rotation = angle * 180 / Math.PI;
+      const distance = Math.min(width * .42, height * .5, preference.matches ? 180 : 470);
+      const dx = Math.cos(angle) * distance;
+      const dy = Math.sin(angle) * distance;
+      const length = 90 + Math.random() * 45;
+      const startX = width * (.12 + Math.random() * .76) - dx / 2;
+      const startY = height * (.23 + Math.random() * .58) - dy / 2;
+      node.style.width = `${length}px`;
+      node.style.left = `${startX - length / 2}px`;
+      node.style.top = `${startY}px`;
+
+      animation = node.animate([
+        { transform: `translate(0, 0) rotate(${rotation}deg)`, opacity: 0 },
+        { opacity: 1, offset: .18 },
+        { opacity: .92, offset: .65 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(${rotation}deg)`, opacity: 0 },
+      ], { duration: 1350 + Math.random() * 450, easing: "cubic-bezier(.2,.5,.6,1)" });
+    }
+
+    function checkForShootingStar() {
+      if (!visible || document.hidden) return;
+      if (firstPass || Math.random() < SHOOTING_STAR_CHANCE) shoot();
+      firstPass = false;
+      timer = setTimeout(checkForShootingStar, 2400 + Math.random() * 2600);
+    }
+
+    function sync() {
+      stop();
+      if (visible && !document.hidden) timer = setTimeout(checkForShootingStar, firstPass ? 1000 : 2400);
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(node.parentElement);
+    preference.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+
+    return () => {
+      stop();
+      observer.disconnect();
+      preference.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+  return <span ref={trail} className="shooting-star" aria-hidden="true" />;
+}
+

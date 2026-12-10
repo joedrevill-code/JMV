@@ -6,6 +6,9 @@ import About from "./components/About.jsx";
 import Skills from "./components/Skills.jsx";
 import Projects from "./components/Projects.jsx";
 import Contact from "./components/Contact.jsx";
+import Footer from "./components/Footer.jsx";
+import Experience from "./components/Experience.jsx";
+import Certifications from "./components/Certifications.jsx";
 
 function useTheme() {
   const [theme, setTheme] = useState(() => {
@@ -27,11 +30,14 @@ export default function App() {
       <Navbar theme={theme} toggle={toggle} />
       <main>
         <Hero />
-        <Projects />
-        <Skills />
         <About />
+        <Skills />
+        <Experience />
+        <Projects />
+        <Certifications />
         <Contact />
       </main>
+      <Footer />
     </>
   );
 }
