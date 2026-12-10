@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Projects: anyone can read, only you (Firebase console / seed script) can write
+    match /projects/{id} { allow read: if true; allow write: if false; }
+
+    // Visitor counter: readable, and can only go up by exactly 1
+    match /stats/site {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['visits']) && request.resource.data.visits == 1;
+      allow update: if request.resource.data.keys().hasOnly(['visits'])
+        && request.resource.data.visits == resource.data.visits + 1;
+    }
+  }
+}
