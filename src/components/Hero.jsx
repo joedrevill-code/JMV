@@ -1,3 +1,4 @@
+import InteractiveImage from "./InteractiveImage.jsx";
 import { useRef, useState } from "react";
 import { profile, socials } from "../data.js";
 import ProximityName from "./ProximityName.jsx";
@@ -12,7 +13,7 @@ export default function Hero() {
 
   function showPage(next) {
     if (next === page) return;
-    window.dispatchEvent(new CustomEvent("portfolio:visual-transition", { detail: 520 }));
+    window.dispatchEvent(new CustomEvent("portfolio:visual-transition", { detail: 620 }));
     setPage(next);
   }
 
@@ -47,22 +48,28 @@ export default function Hero() {
         <a className="hero-social" href={socials.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
       </div>
       <figure className="photo">
-        <button className="photo-btn" data-page={page} type="button"
-          aria-label={`Change photo of ${profile.fullName}, portrait ${page + 1} of 2`}
-          onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { touchStart.current = null; }}
-          onClick={() => {
-            if (!swiped.current) showPage(1 - page);
-            swiped.current = false;
-          }}>
-          <span className="photo-display" aria-hidden="true">
-            <span className="photo-pages">
-              <img src={portrait} alt="" width="615" height="922" draggable="false" />
-              <img src={alternatePortrait} alt="" width="615" height="922" draggable="false" decoding="async" />
+        <InteractiveImage>
+          <button className="photo-btn" data-page={page} type="button"
+            aria-label={`Change photo of ${profile.fullName}, portrait ${page + 1} of 2`}
+            onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { touchStart.current = null; }}
+            onClick={() => {
+              if (!swiped.current) showPage(1 - page);
+              swiped.current = false;
+            }}>
+            <span className="photo-display" aria-hidden="true">
+              <span className="photo-pages">
+                <img src={portrait} alt="" width="615" height="922" draggable="false" />
+                <img src={alternatePortrait} alt="" width="615" height="922" draggable="false" decoding="async" />
+              </span>
+              <span className="photo-indicator"><i /><i /></span>
             </span>
-            <span className="photo-indicator"><i /><i /></span>
-            <span className="photo-switch">↻</span>
-          </span>
-        </button>
+          </button>
+        </InteractiveImage>
+        <span className="portrait-chibis" aria-hidden="true" style={{ "--chibi-artwork": `url("${import.meta.env.BASE_URL}portrait-chibis.png")` }}>
+          <span className="portrait-chibi portrait-chibi-midnight" />
+          <span className="portrait-chibi portrait-chibi-lilac" />
+          <span className="portrait-chibi portrait-chibi-coral" />
+        </span>
       </figure>
     </section>
   );

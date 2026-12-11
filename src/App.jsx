@@ -8,7 +8,7 @@ import Projects from "./components/Projects.jsx";
 import Contact from "./components/Contact.jsx";
 import Footer from "./components/Footer.jsx";
 import Experience from "./components/Experience.jsx";
-import Certifications from "./components/Certifications.jsx";
+import Gallery from "./components/Gallery.jsx";
 
 function useTheme() {
   const [theme, setTheme] = useState(() => {
@@ -31,10 +31,12 @@ export default function App() {
       <main>
         <Hero />
         <About />
-        <Skills />
-        <Experience />
+        <div className="section skills-experience">
+          <Skills />
+          <Experience />
+        </div>
         <Projects />
-        <Certifications />
+        <Gallery />
         <Contact />
       </main>
       <Footer />

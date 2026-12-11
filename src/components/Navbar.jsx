@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nav, profile } from "../data.js";
 
-const headerLinks = nav.filter((page) => page !== "Experience" && page !== "Skills");
-
 export default function Navbar({ theme, toggle }) {
   const [active, setActive] = useState("home");
   const header = useRef(null);
@@ -12,32 +10,52 @@ export default function Navbar({ theme, toggle }) {
   const [badged, setBadged] = useState(() => window.scrollY >= 130);
 
   useEffect(() => {
+    const sections = nav.map((page) => document.getElementById(page.toLowerCase())).filter(Boolean);
+    const main = document.querySelector("main");
     let frame = 0;
+
     const update = () => {
       frame = 0;
-      const progress = Math.min(1, Math.max(0, window.scrollY / 260));
-      header.current?.style.setProperty("--bar-progress", progress);
+      const scrollY = window.scrollY;
+      const progress = Math.min(1, Math.max(0, scrollY / 260));
+      const bar = header.current;
+      bar?.style.setProperty("--bar-progress", progress);
       setCompact(progress >= .5);
       if (progress >= .5) setBadged(true);
       else if (progress === 0 && !stopSlide.current) setBadged(false);
+
+      // Sections without a nav link keep the underline on the preceding linked section.
+      if (!sections.length) return;
+      const viewportHeight = window.innerHeight;
+      const atEnd = scrollY > 0 && scrollY + viewportHeight >= document.documentElement.scrollHeight - 2;
+      const readingLine = Math.max(viewportHeight * .27, (bar?.getBoundingClientRect().bottom ?? 0) + 20);
+      let current = sections[0];
+      if (atEnd) {
+        current = sections[sections.length - 1];
+      } else if (scrollY > 1) {
+        for (const section of sections) {
+          if (section.getBoundingClientRect().top > readingLine) break;
+          current = section;
+        }
+      }
+      setActive(current.id);
     };
-    const onScroll = () => {
+
+    const scheduleUpdate = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
+
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    const observer = new ResizeObserver(scheduleUpdate);
+    if (main) observer.observe(main);
     update();
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, []);
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)),
-      { rootMargin: "-40% 0px -55% 0px" }
-    );
-    headerLinks.forEach((n) => { const el = document.getElementById(n.toLowerCase()); el && io.observe(el); });
-    return () => io.disconnect();
   }, []);
 
   useLayoutEffect(() => {
@@ -125,7 +143,7 @@ export default function Navbar({ theme, toggle }) {
       <a href="#home" onClick={slideToSection} className={badged ? "logo is-badged" : "logo"} aria-label="Joedre Marl Villanueva, home">JMV<span>.</span></a>
 
       <nav ref={navigation} aria-label="Main">
-        {headerLinks.map((n) => (
+        {nav.map((n) => (
           <a key={n} onClick={slideToSection} href={`#${n.toLowerCase()}`} className={active === n.toLowerCase() ? "on" : ""} aria-current={active === n.toLowerCase() ? "location" : undefined}>{n}</a>
         ))}
       </nav>

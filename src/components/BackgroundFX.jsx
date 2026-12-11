@@ -5,6 +5,8 @@ const MAX_CANVAS_PIXELS = 1600000;
 const MAX_STARS = 650;
 const FRAME_INTERVAL = 1000 / 30;
 const SHOOTING_STAR_CHANCE = .5;
+const CHIBI_CHASE_CHANCE = .6;
+const CHIBI_CHASE_INTERVAL = 5000;
 const RIPPLE_DURATION = 1000;
 const RING_INTERVAL = 115;
 const RING_COUNT = 3;
@@ -199,6 +201,7 @@ export default function BackgroundFX() {
       <div className="background-glow" />
       <canvas ref={ref} className="bg-fx" />
       <ShootingStars />
+      <BackgroundChibis />
     </div>
   );
 }
@@ -270,5 +273,91 @@ function ShootingStars() {
   }, []);
 
   return <span ref={trail} className="shooting-star" aria-hidden="true" />;
+}
+
+function BackgroundChibis() {
+  const group = useRef(null);
+
+  useEffect(() => {
+    const node = group.current;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer;
+    let run;
+    let firstPass = true;
+
+    function pause() {
+      clearInterval(timer);
+      if (run) {
+        run.onfinish = null;
+        run.cancel();
+        run = null;
+      }
+      node.hidden = true;
+    }
+
+    function checkForChase() {
+      if (document.hidden) return;
+      if (Math.random() < CHIBI_CHASE_CHANCE) sendChibis();
+    }
+    function sendChibis() {
+      if (document.hidden) return;
+
+      const { clientWidth: width, clientHeight: height } = node.parentElement;
+      const direction = Math.random() < .5 ? -1 : 1;
+      const gentle = reducedMotion.matches;
+      const navbarHeight = document.querySelector(".bar")?.getBoundingClientRect().height ?? 62;
+      const startOffset = gentle ? Math.min(width * .14, 95) : firstPass ? -35 : -240;
+      const start = direction > 0 ? startOffset : width - startOffset;
+      const end = gentle
+        ? start + direction * Math.min(width * .34, 280)
+        : direction > 0 ? width + 240 : -240;
+      const lane = firstPass
+        ? navbarHeight + 14 + Math.random() * 20
+        : Math.min(height - 85, navbarHeight + 15 + Math.random() * height * .58);
+      const bend = gentle ? 0 : (Math.random() - .5) * Math.min(72, height * .12);
+      const pose = (x, y) => `translate3d(${x}px, ${y}px, 0) scaleX(${direction})`;
+
+      firstPass = false;
+      node.hidden = false;
+      run = node.animate([
+        { transform: pose(start, lane), opacity: 0 },
+        { opacity: 1, offset: .09 },
+        { transform: pose((start + end) / 2, lane + bend), opacity: 1 },
+        { opacity: 1, offset: .83 },
+        { transform: pose(end, lane - bend / 2), opacity: 0 },
+      ], {
+        duration: gentle ? 4200 : 3800 + Math.random() * 650,
+        easing: "linear",
+      });
+
+      run.onfinish = () => {
+        run = null;
+        node.hidden = true;
+      };
+    }
+
+    function schedule() {
+      pause();
+      if (!document.hidden) {
+        timer = setInterval(checkForChase, CHIBI_CHASE_INTERVAL);
+      }
+    }
+
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      pause();
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, []);
+
+  return (
+    <div className="background-chibi-chase" ref={group} hidden
+      style={{ "--chibi-artwork": `url("${import.meta.env.BASE_URL}portrait-chibis-run.png")` }}>
+      <span className="background-chibi background-chibi-chaser" />
+      <span className="background-chibi background-chibi-runner" />
+      <span className="background-chibi background-chibi-lead" />
+    </div>
+  );
 }
 

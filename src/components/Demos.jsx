@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 /* Interactive previews built for this site. They show how each app works; the data is sample data. */
@@ -13,6 +13,33 @@ export function EventDemo() {
   const [items, setItems] = useState(events);
   const [cat, setCat] = useState("All");
   const [mine, setMine] = useState({});
+  const categoryRail = useRef(null);
+  const categoryId = useId();
+  const [directions, setDirections] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const rail = categoryRail.current;
+    function updateDirections() {
+      const left = rail.scrollLeft > 1;
+      const right = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1;
+      setDirections((current) => current.left === left && current.right === right ? current : { left, right });
+    }
+
+    const observer = new ResizeObserver(updateDirections);
+    observer.observe(rail);
+    for (const chip of rail.children) observer.observe(chip);
+    rail.addEventListener("scroll", updateDirections, { passive: true });
+    updateDirections();
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener("scroll", updateDirections);
+    };
+  }, []);
+
+  function scrollCategories(direction) {
+    const rail = categoryRail.current;
+    rail.scrollBy({ left: direction * rail.clientWidth * .75 });
+  }
   const vote = (id, d) => {
     const cur = mine[id] || 0, next = cur === d ? 0 : d;
     setMine({ ...mine, [id]: next });
@@ -21,8 +48,16 @@ export function EventDemo() {
   const shown = items.filter((i) => cat === "All" || i.c === cat).sort((a, b) => b.v - a.v);
   return (
     <div className="d">
-      <h4>Event ideas</h4>
-      <div className="d-tabs">
+      <div className="event-demo-heading">
+        <h4>Event ideas</h4>
+        <div className="event-category-controls" role="group" aria-label="Scroll event categories">
+          <button type="button" aria-label="Scroll categories left" aria-controls={categoryId} disabled={!directions.left}
+            onClick={() => scrollCategories(-1)}>‹</button>
+          <button type="button" aria-label="Scroll categories right" aria-controls={categoryId} disabled={!directions.right}
+            onClick={() => scrollCategories(1)}>›</button>
+        </div>
+      </div>
+      <div className="d-tabs event-category-rail" id={categoryId} ref={categoryRail} role="group" aria-label="Event categories" tabIndex={0}>
         {["All", "Food", "Community", "Music", "Sports"].map((c) => (
           <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>
         ))}

@@ -11,7 +11,7 @@ export const profile = {
     // ...your existing fields
 };
 
-export const nav = ["Home", "About", "Skills", "Experience", "Projects", "Contact"];
+export const nav = ["Home", "About", "Projects", "Contact"];
 
 export const stack = ["Flutter", "Dart", "Next.js", "Firebase", "Tailwind CSS", "Node.js", "JavaScript", "PHP", "MySQL", "Cloudinary", "Python", "Figma"];
 
@@ -54,11 +54,15 @@ export const projects = [
   },
 ];
 
-export const certs = [
+export const galleryItems = [
   { title: "PHP Web Application Framework: CodeIgniter 4 (Intermediate)", by: "DICT Regional Office 8", date: "June 2026", img: "/certificate.png" },
   { title: "Figma Design Workshop", by: "Participant", date: "October 2025", img: "/figma.png" },
   { title: "Introduction to HTML", by: "Sololearn", date: "January 12, 2024", img: "/sololearn-html.png" },
   { title: "Introduction to CSS", by: "Sololearn", date: "January 18, 2024", img: "/sololearn-css.png" },
+  { title: "IT Fair 2023 — Event stage", by: "Catbalogan City", img: "/it-fair-2023-stage.jpg", portrait: true },
+  { title: "IT Fair 2023 — Participant badge", by: "Catbalogan City", img: "/it-fair-2023-badge.jpg", portrait: true },
+  { title: "NAST Philippines — Group photo", img: "/nast-philippines-group.jpg" },
+  { title: "RFID in semiconductor manufacturing — Tech talk", img: "/semiconductor-rfid-talk.jpg", portrait: true },
 ];
 
 export const experience = [
@@ -80,6 +84,14 @@ export const experience = [
       "One of the primary programmers for a mobile-based AI chatbot with a verified knowledge base for SSU students, from architecture to deployment.",
       "Built the frontend UI/UX with Flutter and Tailwind CSS across the mobile app and web components.",
       "Worked with a team of four on technical reports, system specifications and research papers, and contributed to analysis, testing and evaluation.",
+    ],
+  },
+  {
+    role: "Freelance Software Developer",
+    org: "Independent",
+    period: "Started in 2024",
+    points: [
+      "Built custom software systems for student clients on a paid, per-project basis.",
     ],
   },
 ];
